@@ -31,50 +31,29 @@ By integrating LibriVox, Google Books and YouTube APIs, BookEcho brings together
 
 **BookEcho — Because stories should be accessible to everyone.**
 
-ech Stack
+##Tech Stack
 
-Technology
+Technology           Purpose
 
-Purpose
+React.js             Frontend development
 
-React.js
+Vite                 Development and build tooling
 
-Frontend development
+JavaScript           Application logic
 
-Vite
+CSS3                 Styling and animations
 
-Development and build tooling
+Lucide React         Icons
 
-JavaScript
+Local Storage        Saving favourites and listening progress
 
-Application logic
+LibriVox API         Classic audiobook discovery
 
-CSS3
+Google Books API     Modern book discovery
 
-Styling and animations
+YouTube Data API v3  Recording and preview discovery
 
-Lucide React
-
-Icons
-
-Local Storage
-
-Saving favourites and listening progress
-
-LibriVox API
-
-Classic audiobook discovery
-
-Google Books API
-
-Modern book discovery
-
-YouTube Data API v3
-
-Recording and preview discovery
-
-Screenshots
-
+*Screenshots*
 Coming soon.
 
 Getting Started
@@ -103,27 +82,22 @@ npm run dev
 
 Open http://localhost:5173 in your browser.
 
-Future Enhancements
+##Future Enhancements
 
 Personalized recommendation improvements
-
 Enhanced listening analytics
-
 Advanced audiobook discovery
-
 Custom Figma-based UI redesign
-
 Improved accessibility
-
 Expanded authorized audiobook sources
 
-Content Disclaimer
+*Content Disclaimer*
 
 BookEcho uses third-party APIs for book discovery and audiobook playback. Classic recordings are sourced through LibriVox, while modern book information is provided by Google Books.
 
 Modern audiobook availability depends on authorized recordings, previews, regional restrictions and third-party platforms. BookEcho does not claim ownership of third-party books or recordings.
 
-Developer
+**Developer**
 
 Aastha Sanskar
 B.Tech Computer Science and Engineering Student
