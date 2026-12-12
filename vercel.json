@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/librivox/:path*",
+      "destination": "https://librivox.org/api/feed/:path*"
+    }
+  ]
+}
