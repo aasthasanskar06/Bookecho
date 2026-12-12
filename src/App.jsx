@@ -18,7 +18,15 @@ import './App.css'
 
 function App() {
   const [books, setBooks] = useState([])
+  const [modernBooks, setModernBooks] = useState([])
+  const [modernLoading, setModernLoading] = useState(false)
+  const [youtubeBooks, setYoutubeBooks] = useState([])
+  const [youtubeLoading, setYoutubeLoading] = useState(false)
+  const [selectedVideo, setSelectedVideo] = useState(null)
+  const [youtubeError, setYoutubeError] = useState('')
   const [search, setSearch] = useState('')
+  const [language, setLanguage] = useState('All')
+  const [genre, setGenre] = useState('All')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)
@@ -57,6 +65,79 @@ function App() {
 })
 
   
+
+
+async function fetchAudiobooks(title, author = '') {
+  setYoutubeLoading(true)
+  setYoutubeError('')
+  setYoutubeBooks([])
+  setSelectedVideo(null)
+
+  setTimeout(() => {
+    document.getElementById('audiobook-results')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    })
+  }, 300)
+
+  const apiKey = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY
+
+  try {
+    const query = `${title} ${author} official audiobook`
+
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&videoSyndicated=true&regionCode=IN&maxResults=10&q=${encodeURIComponent(query)}&key=${apiKey}`
+    )
+
+    if (!response.ok) {
+      throw new Error(`YouTube API error: ${response.status}`)
+    }
+
+    const data = await response.json()
+
+    setYoutubeBooks(data.items || [])
+
+    console.log('YouTube audiobooks:', data.items)
+
+    if (!data.items?.length) {
+      setYoutubeError('No recordings found.')
+    }
+
+  } catch (error) {
+    setYoutubeError(error.message)
+  } finally {
+    setYoutubeLoading(false)
+  }
+}
+
+
+async function fetchModernBooks(query = 'Freida McFadden') {
+  setModernLoading(true)
+
+  try {
+    const apiKey = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY
+
+const response = await fetch(
+  `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=20&key=${apiKey}`
+)
+
+    if (!response.ok) {
+      throw new Error('Google Books API error')
+    }
+
+    const data = await response.json()
+
+    setModernBooks(data.items || [])
+
+    console.log('Modern books:', data.items)
+
+  } catch (err) {
+    console.error(err)
+  } finally {
+    setModernLoading(false)
+  }
+}
+
 async function fetchBooks(title = '') {
   setLoading(true)
   setError('')
@@ -65,7 +146,7 @@ async function fetchBooks(title = '') {
     const query = title.trim()
 
     const url =
-      '/api/librivox/audiobooks/?format=json&limit=30' +
+      '/api/librivox/audiobooks/?format=json&limit=30&extended=1' +
       (query ? `&title=${encodeURIComponent('^' + query)}` : '')
 
     const response = await fetch(url)
@@ -75,8 +156,11 @@ async function fetchBooks(title = '') {
     }
 
     const data = await response.json()
-     
-    console.log('Book data:', data.books?.[0])
+
+    console.log(
+      'Genre details:',
+      JSON.stringify(data.books?.[0]?.genres, null, 2)
+    )
 
     setBooks(data.books || [])
     setLibrary(false)
@@ -89,10 +173,10 @@ async function fetchBooks(title = '') {
   }
 }
 
-
-  useEffect(() => {
-    fetchBooks()
-  }, [])
+   useEffect(() => {
+  fetchBooks()
+  fetchModernBooks()
+}, [])
   useEffect(() => {
   localStorage.setItem(
     'bookecho-favorites',
@@ -146,6 +230,7 @@ setIsPlaying(false)
       }
 
       const data = await response.json()
+
 
       const sections = (data.books?.[0]?.sections || [])
         .filter(section => section.listen_url)
@@ -252,8 +337,50 @@ function formatTime(seconds) {
     )
   }
 
-  const displayedBooks = library ? favorites : books
+ const availableBooks = library ? favorites : books
 
+const languages = [
+  'All',
+  ...new Set(
+    availableBooks.map(book => book.language).filter(Boolean)
+  )
+]
+
+const genres = [
+  'All',
+  ...new Set(
+    availableBooks.flatMap(book =>
+      (book.genres || []).map(g => g.name)
+    ).filter(Boolean)
+  )
+]
+
+const displayedBooks = availableBooks.filter(book =>
+  (language === 'All' || book.language === language) &&
+  (genre === 'All' ||
+    book.genres?.some(g => g.name === genre))
+)
+const featuredAuthors = [
+  { name: 'Freida McFadden', genre: 'Thriller' },
+  { name: 'Colleen Hoover', genre: 'Romance' },
+  { name: 'Stephenie Meyer', genre: 'Fantasy' },
+  { name: 'Agatha Christie', genre: 'Mystery' },
+  { name: 'Stephen King', genre: 'Horror' },
+  { name: 'Taylor Jenkins Reid', genre: 'Fiction' },
+  { name: 'Dan Brown', genre: 'Thriller' },
+  { name: 'James Clear', genre: 'Self Help' }
+]
+const categories = [
+  { name: 'Thriller', emoji: '🔪' },
+  { name: 'Romance', emoji: '💗' },
+  { name: 'Fantasy', emoji: '✨' },
+  { name: 'Mystery', emoji: '🔍' },
+  { name: 'Horror', emoji: '👻' },
+  { name: 'Self Help', emoji: '🌱' },
+  { name: 'Science Fiction', emoji: '🚀' },
+  { name: 'Classics', emoji: '📚' },
+  { name: 'Biography', emoji: '✍️' }
+]
   const colors = [
     '#805565',
     '#682d38',
@@ -279,11 +406,18 @@ function formatTime(seconds) {
           </button>
         </div>
 
-        <form onSubmit={e => {
-          e.preventDefault()
-          setLibrary(false)
-          fetchBooks(search)
-        }}>
+       <form onSubmit={e => {
+  e.preventDefault()
+  setLibrary(false)
+  setLanguage('All')
+  setGenre('All')
+  setYoutubeBooks([])
+  setYoutubeError('')
+  setSelectedVideo(null)
+
+  fetchBooks(search)
+  fetchModernBooks(search.trim() || 'Freida McFadden')
+}}>
           <input
             placeholder="Search audiobooks..."
             value={search}
@@ -392,8 +526,194 @@ function formatTime(seconds) {
 
   </section>
 )}
+{!library && (
+  <section className="authors-section">
 
-        <section id="catalogue">
+    <h2>Featured Authors</h2>
+
+    <p className="section-subtitle">
+      Discover stories from your favourite writers.
+    </p>
+
+    <div className="authors-grid">
+
+      {featuredAuthors.map(author => (
+        <button
+          key={author.name}
+          className="author-card"
+          onClick={() => {
+            setSearch(author.name)
+            setYoutubeBooks([])
+            setYoutubeError('')
+            setSelectedVideo(null)
+
+            fetchModernBooks(`inauthor:"${author.name}"`)
+
+            document.getElementById('modern-books')
+              ?.scrollIntoView({ behavior: 'smooth' })
+          }}
+        >
+
+          <div className="author-avatar">
+            {author.name.split(' ').map(word =>
+              word[0]
+            ).slice(0, 2).join('')}
+          </div>
+
+          <h3>{author.name}</h3>
+
+          <span>{author.genre}</span>
+
+        </button>
+      ))}
+
+    </div>
+
+  </section>
+)}
+{!library && (
+  <section className="category-section">
+    <h2>Explore by Category</h2>
+
+    <p className="section-subtitle">
+      Find a story that matches your mood.
+    </p>
+
+    <div className="category-grid">
+      {categories.map(category => (
+        <button
+          key={category.name}
+          className="category-card"
+          onClick={() => {
+            setYoutubeBooks([])
+            setYoutubeError('')
+            setSelectedVideo(null)
+            fetchModernBooks(`subject:${category.name}`)
+            document.getElementById('modern-books')
+              ?.scrollIntoView({ behavior: 'smooth' })
+          }}
+        >
+          <span className="category-icon">
+            {category.emoji}
+          </span>
+          <h3>{category.name}</h3>
+        </button>
+      ))}
+    </div>
+  </section>
+)}
+{!library && (
+  <section id="modern-books" className="modern-section">
+    <h2>Discover Modern Books</h2>
+    <p className="section-subtitle">
+      Explore bestselling authors and contemporary stories.
+    </p>
+
+    {modernLoading && <p>Loading books...</p>}
+
+    <div className="book-grid">
+      {modernBooks.map(book => {
+        const info = book.volumeInfo
+
+        return (
+          <div className="book-card" key={book.id}>
+            <div className="modern-cover">
+              {info.imageLinks?.thumbnail ? (
+                <img
+                  src={info.imageLinks.thumbnail.replace('http:', 'https:')}
+                  alt={info.title}
+                  loading="lazy"
+                />
+              ) : (
+                <h3>{info.title}</h3>
+              )}
+            </div>
+
+            <h3>{info.title}</h3>
+            <p>{info.authors?.join(', ') || 'Unknown Author'}</p>
+
+            <span className="genre-label">
+              {info.categories?.[0] || 'Modern Book'}
+            </span>
+
+           <button
+          className="discover-btn"
+          disabled={youtubeLoading}
+          onClick={() =>
+          fetchAudiobooks(
+          info.title,
+          info.authors?.join(' ') || ''
+    )
+  }
+>
+  Find Audiobook
+</button>
+          </div>
+        )
+      })}
+    </div>
+  </section>
+)} 
+
+{(youtubeLoading || youtubeError || youtubeBooks.length > 0) && (
+  <section id="audiobook-results" className="youtube-section">
+    <h2>Audiobook Search Results</h2>
+
+    <p className="section-subtitle">
+      Discover available recordings and audiobook previews.
+    </p>
+
+    {youtubeLoading && <p>Searching for audiobooks...</p>}
+
+    {youtubeError && <p>{youtubeError}</p>}
+
+    {selectedVideo && (
+      <div className="youtube-player">
+        <button
+          className="discover-btn"
+          onClick={() => setSelectedVideo(null)}
+        >
+          Close Player
+        </button>
+
+        <iframe
+          src={`https://www.youtube.com/embed/${selectedVideo}`}
+          title="BookEcho Audiobook Player"
+          allow="encrypted-media; fullscreen; autoplay"
+          allowFullScreen
+        />
+      </div>
+    )}
+
+    <div className="youtube-grid">
+      {youtubeBooks.map(video => (
+        <div className="youtube-card" key={video.id.videoId}>
+          <img
+            src={video.snippet.thumbnails.high?.url ||
+                 video.snippet.thumbnails.medium?.url}
+            alt={video.snippet.title}
+          />
+
+          <h3>{video.snippet.title}</h3>
+          <p>{video.snippet.channelTitle}</p>
+
+          <span className="genre-label">
+            Unverified recording
+          </span>
+
+          <button
+            className="discover-btn"
+            onClick={() => setSelectedVideo(video.id.videoId)}
+          >
+            Play Video
+          </button>
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+
+      <section id="catalogue">
 
           <div className="section-heading">
             <h2>
@@ -411,6 +731,32 @@ function formatTime(seconds) {
             displayedBooks.length === 0 && (
               <p>No audiobooks found.</p>
           )}
+          
+<div className="filter-bar">
+
+  <select
+    value={language}
+    onChange={e => setLanguage(e.target.value)}
+  >
+    {languages.map(lang => (
+      <option key={lang} value={lang}>
+        {lang === 'All' ? 'All Languages' : lang}
+      </option>
+    ))}
+  </select>
+
+  <select
+    value={genre}
+    onChange={e => setGenre(e.target.value)}
+  >
+    {genres.map(item => (
+      <option key={item} value={item}>
+        {item === 'All' ? 'All Genres' : item}
+      </option>
+    ))}
+  </select>
+
+</div>
 
           <div className="book-grid">
 
